@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operation Salt Lamp | Gov-Watch OSINT</title>
+    <style>
+        :root { 
+            --bg: #f0f0f2; --card: #ffffff; --text: #333; --primary: #2c3e50; 
+            --accent: #ff9a8b; --link: #2980b9; --success: #27ae60; --warn: #e74c3c;
+        }
+        .dark-mode { 
+            --bg: #0a192f; --card: #112240; --text: #ccd6f6; --primary: #ff9a8b; 
+            --accent: #ff9a8b; --link: #64ffda; --success: #2ecc71; --warn: #ff4d4d;
+        }
+        .lcars-mode { 
+            --bg: #000000; --card: #000000; --text: #ff9900; --primary: #cc99cc; 
+            --accent: #ffcc66; --link: #99ccff; --success: #33ff33; 
+            font-family: "Antonio", sans-serif; text-transform: uppercase;
+        }
+        .lcars-mode .site-card { border: 2px solid var(--accent); border-radius: 40px 5px 5px 40px; }
+        .lcars-mode .block { border-left: 15px solid var(--primary); }
+        
+        body { font-family: -apple-system, sans-serif; background: var(--bg); color: var(--text); max-width: 1400px; margin: 0 auto; padding: 15px; transition: 0.3s; }
+        header { border-bottom: 2px solid var(--accent); margin-bottom: 20px; padding-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+        
+        .panel { background: var(--card); padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .opsec-bar { background: rgba(231, 76, 60, 0.1); border: 1px solid var(--warn); padding: 10px; border-radius: 4px; margin-bottom: 15px; font-size: 0.85em; display: flex; flex-wrap: wrap; gap: 15px; }
+        .opsec-val { font-weight: bold; color: var(--warn); }
+        
+        .controls { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid rgba(128,128,128,0.2); padding-bottom: 15px; margin-bottom: 15px; }
+        .cross-site-search { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+        .cross-site-search input { flex-grow: 1; padding: 12px; border-radius: 4px; border: 1px solid #ccc; font-size: 1rem; background: var(--bg); color: var(--text); min-width: 280px; }
+        
+        #dashboard { display: grid; grid-template-columns: 1fr; gap: 25px; }
+        @media (min-width: 900px) { #dashboard { grid-template-columns: repeat(2, 1fr); } }
+        @media (min-width: 1300px) { #dashboard { grid-template-columns: repeat(3, 1fr); } }
+
+        .site-card { background: var(--card); border-radius: 8px; padding: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-top: 4px solid var(--accent); }
+        .meta-desc { font-style: italic; color: #888; font-size: 0.9em; margin-bottom: 15px; display: block; }
+        .grid-inner { display: grid; grid-template-columns: 1fr; gap: 15px; }
+        @media (min-width: 450px) { .grid-inner { grid-template-columns: 1fr 1fr; } }
+
+        .block { background: rgba(128,128,128,0.05); padding: 12px; border-radius: 4px; }
+        h4 { margin: 0 0 10px; font-size: 0.75em; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); }
+        a { color: var(--link); text-decoration: none; display: block; margin-bottom: 8px; font-size: 0.9em; cursor: pointer; }
+        a:hover { text-decoration: underline; filter: brightness(1.2); }
+        
+        button { padding: 10px 15px; cursor: pointer; background: var(--accent); color: #fff; border: none; border-radius: 4px; font-weight: bold; }
+        .btn-alt { background: var(--success); }
+        
+        .note-pad { width: 100%; margin-top: 15px; padding: 10px; border: 1px solid #ccc; border-radius: 4px; background: var(--bg); color: var(--text); font-size: 0.85em; resize: vertical; min-height: 60px; box-sizing: border-box; }
+        .share-row { margin-top: 15px; border-top: 1px dashed #666; padding-top: 10px; display: flex; gap: 10px; flex-wrap: wrap; font-size: 0.8em; }
+        
+        footer { margin-top: 40px; padding: 20px; border-top: 2px solid var(--accent); background: var(--card); border-radius: 8px; }
+        .help-text { font-size: 0.9em; line-height: 1.6; opacity: 0.9; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1 style="margin:0; color:var(--accent);">Operation Salt Lamp</h1>
+        <strong id="secretTrigger" style="opacity:0.7; cursor:help;">Gov-Watch OSINT Tool</strong>
+    </div>
+    <button onclick="toggleTheme()" style="background:var(--primary);">🌓 Toggle Theme</button>
+</header>
+
+<div class="panel">
+    <div class="opsec-bar">
+        <span>⚠️ <strong>OPSEC ALERT:</strong>Your digital footprint may be visible. Use a VPN to mask these details.(Experimental!)</span>
+        <span>IP: <span id="userIp" class="opsec-val">Loading...</span></span>
+        <span>ISP/Loc: <span id="userIsp" class="opsec-val">Loading...</span></span>
+        <span>Browser: <span id="userAgent" class="opsec-val" style="font-size:0.8em;">Detection Active</span></span>
+    </div>
+
+    <div class="controls">
+        <label><strong>Search Engine:</strong>
+            <select id="engineSelector" onchange="renderDashboard()">
+                <option value="google">Google</option>
+                <option value="ddg">DuckDuckGo</option>
+                <option value="bing">Bing</option>
+                <option value="yandex">Yandex</option>
+            </select>
+        </label>
+        <label><strong>Time Range:</strong>
+            <select id="timeSelector" onchange="renderDashboard()">
+                <option value="h">Past Hour</option>
+                <option value="d" selected>Past 24 Hours</option>
+                <option value="w">Past Week</option>
+                <option value="m">Past Month</option>
+            </select>
+        </label>
+        <button onclick="downloadSource()" class="btn-alt">💾 Download / Replicate Source</button>
+    </div>
+
+    <strong>Cross-Site Global Search</strong>
+    <div class="cross-site-search">
+        <input type="text" id="globalQuery" placeholder="Search all 14 agencies for specific keywords...">
+        <button onclick="runGlobalSearch()">Execute Global Search</button>
+    </div>
+</div>
+
+<div id="dashboard"></div>
+
+<footer>
+    <div class="help-text">
+        <h3 style="color:var(--accent);">OSINT Guide: How to use this tool</h3>
+        <p><strong>Public Access:</strong> Infrastructure checks. Robots.txt and Sitemaps reveal what the agency <em>thinks</em> is hidden or what they want indexed.</p>
+        <p><strong>Recent Intel:</strong> Targeted filetype dorks filtered by your selected <strong>Time Range</strong>. High probability of catching accidental uploads.</p>
+        <p><strong>Deep Scan:</strong> Advanced operators for finding open directories, hidden subdomains, and sensitive metadata fingerprints (like internal author names).</p>
+        <hr style="opacity:0.2;">
+    </div>
+    <div style="text-align:left;">
+        <h3 style="color:var(--accent);">Network & Domain Research Tools</h3>
+        <div class="grid-inner">
+            <div class="block">
+                <h4>Domain Intelligence</h4>
+                <a href="https://lookup.icann.org/" target="_blank">ICANN Lookup (WHOIS)</a>
+                <a href="https://viewdns.info/" target="_blank">ViewDNS.info (Reverse IP/WHOIS)</a>
+                <a href="https://whois.domaintools.com/" target="_blank">DomainTools WHOIS</a>
+            </div>
+            <div class="block">
+                <h4>Network Diagnostics</h4>
+                <a href="https://bgp.he.net/" target="_blank">Hurricane Electric BGP Toolkit</a>
+                <a href="https://www.shodan.io/" target="_blank">Shodan (IoT/Infrastructure)</a>
+                <a href="https://centralops.net/co/" target="_blank">CentralOps (Domain Dossier)</a>
+            </div>
+        </div>
+    </div>
+    <div style="text-align:center; margin-top:20px; font-size:0.85em; opacity:0.8;">
+        <p>This work is marked with <strong>CC0 1.0 Universal</strong>. Public Domain Dedication.</p>
+        <p>Developed by <strong>Jersey Signal Project</strong> | <a href="https://jersey.substack.com" target="_blank" style="display:inline;">jersey.substack.com</a></p>
+    </div>
+</footer>
+
+<script>
+    const sites = [
+        { u: 'whitehouse.gov', d: 'Official website of the Executive Office of the President.' },
+        { u: 'war.gov', d: 'Primary domain for Department of War / Defense operations.' },
+        { u: 'dni.gov', d: 'Director of National Intelligence.' },
+        { u: 'justice.gov', d: 'Department of Justice (DOJ).' },
+        { u: 'fbi.gov', d: 'Federal Bureau of Investigation.' },
+        { u: 'cia.gov', d: 'Central Intelligence Agency.' },
+        { u: 'nsa.gov', d: 'National Security Agency.' },
+        { u: 'dhs.gov', d: 'Department of Homeland Security.' },
+        { u: 'ice.gov', d: 'U.S. Immigration and Customs Enforcement.' },
+        { u: 'cbp.gov', d: 'U.S. Customs and Border Protection.' },
+        { u: 'state.gov', d: 'Department of State.' },
+        { u: 'irs.gov', d: 'Internal Revenue Service.' },
+        { u: 'fda.gov', d: 'Food and Drug Administration.' },
+        { u: 'nasa.gov', d: 'National Aeronautics and Space Administration.' }
+    ];
+
+    const engineConfig = {
+        google: { base: 'https://www.google.com/search?q=', h: '&as_qdr=h', d: '&as_qdr=d', w: '&as_qdr=w', m: '&as_qdr=m' },
+        ddg: { base: 'https://duckduckgo.com/?q=', h: '&df=d', d: '&df=d', w: '&df=w', m: '&df=m' },
+        bing: { base: 'https://www.bing.com/search?q=', h: ' after:2026-02-11', d: ' after:2026-02-10', w: ' after:2026-02-04', m: ' after:2026-01-11' },
+        yandex: { base: 'https://yandex.com/search/?text=', h: '&within=1', d: '&within=1', w: '&within=2', m: '&within=3' }
+    };
+
+    function getLink(site, query, timeType) {
+        const eng = document.getElementById('engineSelector').value;
+        const time = document.getElementById('timeSelector').value;
+        const conf = engineConfig[eng];
+        let fullQuery = site ? `site:${site} ${query}` : query;
+        let timeParam = timeType === 'recent' ? (conf[time] || '') : '';
+        return `${conf.base}${encodeURIComponent(fullQuery)}${timeParam}`;
+    }
+
+    async function fetchOpsec() {
+        try {
+            const res = await fetch('https://ipapi.co/json/');
+            const data = await res.json();
+            document.getElementById('userIp').innerText = data.ip;
+            document.getElementById('userIsp').innerText = `${data.org} (${data.city}, ${data.region})`;
+        } catch(e) { document.getElementById('userIp').innerText = "Blocked/Unavailable"; }
+        document.getElementById('userAgent').innerText = navigator.userAgent.substring(0, 50) + "...";
+    }
+
+    function runGlobalSearch() {
+        const query = document.getElementById('globalQuery').value;
+        if (!query) return;
+        const siteOrString = sites.map(s => `site:${s.u}`).join(' OR ');
+        window.open(getLink(null, `(${siteOrString}) ${query}`, 'recent'), '_blank');
+    }
+
+    function renderDashboard() {
+        const container = document.getElementById('dashboard');
+        container.innerHTML = '';
+        sites.forEach(s => {
+            const card = document.createElement('div');
+            card.className = 'site-card';
+            card.innerHTML = `
+                <h3 style="margin:0;">${s.u}</h3>
+                <span class="meta-desc">${s.d}</span>
+                <div class="grid-inner">
+                    <div class="block">
+                        <h4>Public Access</h4>
+                        <a href="https://${s.u}/robots.txt" target="_blank">View robots.txt</a>
+                        <a href="https://${s.u}/sitemap.xml" target="_blank">Direct Sitemap.xml</a>
+                        <a href="${getLink(s.u, 'filetype:rss OR filetype:atom OR inurl:rss OR inurl:feed', '')}" target="_blank">RSS Feed Discovery</a>
+                        <a href="https://web.archive.org/web/*/https://${s.u}/*" target="_blank">Wayback History</a>
+                    </div>
+                    <div class="block">
+                        <h4>Recent Intel</h4>
+                        <a href="${getLink(s.u, 'filetype:pdf', 'recent')}" target="_blank">PDFs</a>
+                        <a href="${getLink(s.u, 'filetype:xlsx', 'recent')}" target="_blank">Sheets (XLSX)</a>
+                        <a href="${getLink(s.u, 'filetype:docx', 'recent')}" target="_blank">Docs (DOCX)</a>
+                    </div>
+                    <div class="block">
+                        <h4>Deep Scan</h4>
+                        <a href="${getLink(s.u, 'intitle:index.of', '')}" target="_blank">Directory Listing</a>
+                        <a href="${getLink('*.'+s.u, '-www', '')}" target="_blank">Subdomain Map</a>
+                        <a href="${getLink(s.u, '"confidential" OR "internal" OR "not for public"', 'recent')}" target="_blank">Sensitive Strings</a>
+                        <a href="${getLink(s.u, 'intext:"produced by" OR intext:"created by" OR intext:"author:" filetype:pdf', 'recent')}" target="_blank">Metadata Fingerprints</a>
+                    </div>
+                </div>
+                <textarea class="note-pad" placeholder="Draft temporary notes for ${s.u}..."></textarea>
+                <div class="share-row">
+                    <a href="https://twitter.com/intent/tweet?text=Gov+Intel+${s.u}:" target="_blank">X</a>
+                    <a href="https://www.facebook.com/sharer/sharer.php?u=https://${s.u}" target="_blank">FB</a>
+                    <a href="https://bsky.app/intent/compose?text=Source+${s.u}:" target="_blank">Bsky</a>
+                    <a href="https://mastodonshare.com/?text=Intel+${s.u}:" target="_blank">Mastodon</a>
+                    <a href="mailto:?subject=OSINT+Discovery+${s.u}&body=Check+out+this+search+for+${s.u}:">Email</a>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    function toggleTheme() { document.body.classList.toggle('dark-mode'); }
+    document.getElementById('secretTrigger').addEventListener('click', function() {
+        document.body.classList.toggle('lcars-mode');
+    });
+
+    function downloadSource() {
+        document.querySelectorAll('.note-pad').forEach(ta => { ta.innerHTML = ta.value; });
+        const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([html], {type: 'text/html'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'operation-salt-lamp-v3-5.html';
+        a.click();
+    }
+    renderDashboard();
+    fetchOpsec();
+</script>
+</body>
+</html>
